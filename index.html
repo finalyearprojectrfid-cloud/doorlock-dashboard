@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GATE-01 // Access Control</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:        #0B1E33;
+    --panel:     #122A45;
+    --panel-2:   #16334F;
+    --grid:      #1E3E60;
+    --text:      #E8EEF5;
+    --muted:     #7C93AD;
+    --ok:        #3DDC97;
+    --bad:       #FF5C5C;
+    --warn:      #FFB84D;
+    --border:    #234368;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; padding:0; }
+  body{
+    background:
+      linear-gradient(var(--grid) 1px, transparent 1px) 0 0/32px 32px,
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0/32px 32px,
+      var(--bg);
+    color:var(--text);
+    font-family:'IBM Plex Sans', sans-serif;
+    min-height:100vh;
+    padding:20px;
+  }
+  .mono{ font-family:'JetBrains Mono', monospace; }
+
+  header{
+    display:flex; justify-content:space-between; align-items:center;
+    flex-wrap:wrap; gap:12px;
+    max-width:1100px; margin:0 auto 20px auto;
+    padding-bottom:16px; border-bottom:1px solid var(--border);
+  }
+  .brand{ display:flex; align-items:center; gap:12px; }
+  .brand h1{
+    font-family:'JetBrains Mono', monospace;
+    font-size:1.15rem; letter-spacing:0.06em; margin:0; font-weight:700;
+  }
+  .brand h1 span{ color:var(--muted); font-weight:400; }
+
+  .led{ width:10px; height:10px; border-radius:50%; background:var(--bad); flex-shrink:0; box-shadow:0 0 8px var(--bad); }
+  .led.on{ background:var(--ok); box-shadow:0 0 10px var(--ok); animation:pulse 2s ease-in-out infinite; }
+  @keyframes pulse{ 0%,100%{opacity:1;} 50%{opacity:0.45;} }
+
+  .auth-area{ display:flex; align-items:center; gap:8px; }
+  input[type="password"]{
+    background:var(--panel-2); border:1px solid var(--border); color:var(--text);
+    padding:8px 10px; border-radius:4px; font-family:'JetBrains Mono', monospace; font-size:0.85rem;
+    width:130px;
+  }
+  input[type="password"]:focus{ outline:2px solid var(--ok); outline-offset:1px; }
+
+  button{
+    font-family:'JetBrains Mono', monospace; font-size:0.8rem; letter-spacing:0.03em;
+    padding:8px 14px; border-radius:4px; border:1px solid var(--border);
+    background:var(--panel-2); color:var(--text); cursor:pointer;
+    transition:background 0.15s ease, transform 0.05s ease;
+  }
+  button:hover{ background:#1c3f63; }
+  button:active{ transform:scale(0.97); }
+  button:focus-visible{ outline:2px solid var(--ok); outline-offset:2px; }
+  button:disabled{ opacity:0.4; cursor:not-allowed; }
+  button.primary{ background:var(--ok); color:#04241a; border-color:var(--ok); font-weight:700; }
+  button.primary:hover{ background:#33c489; }
+  button.danger{ background:var(--bad); color:#3a0808; border-color:var(--bad); font-weight:700; }
+  button.danger:hover{ background:#e64f4f; }
+
+  main{ max-width:1100px; margin:0 auto; display:grid; grid-template-columns: 320px 1fr; gap:20px; }
+  @media (max-width:800px){ main{ grid-template-columns:1fr; } }
+
+  .card{
+    background:var(--panel); border:1px solid var(--border); border-radius:8px;
+    padding:18px;
+  }
+  .card h2{
+    font-family:'JetBrains Mono', monospace; font-size:0.75rem; letter-spacing:0.1em;
+    text-transform:uppercase; color:var(--muted); margin:0 0 14px 0; font-weight:500;
+  }
+
+  /* --- Lock visual: signature element --- */
+  .lock-visual{ display:flex; flex-direction:column; align-items:center; padding:10px 0 18px 0; }
+  .lock-svg{ width:88px; height:96px; }
+  .shackle{ transform-origin: 44px 34px; transition: transform 0.4s cubic-bezier(.4,1.4,.6,1); }
+  .locked .shackle{ transform: rotate(0deg); }
+  .unlocked .shackle{ transform: rotate(-28deg) translate(-6px, -2px); }
+  .lock-state-text{
+    font-family:'JetBrains Mono', monospace; font-weight:700; font-size:1rem;
+    letter-spacing:0.08em; margin-top:10px;
+  }
+  .locked .lock-state-text{ color:var(--ok); }
+  .unlocked .lock-state-text{ color:var(--warn); }
+
+  .meta-row{ display:flex; justify-content:space-between; font-size:0.8rem; color:var(--muted); margin-top:4px; }
+  .conn-row{ display:flex; align-items:center; gap:8px; font-size:0.85rem; margin-bottom:16px; }
+
+  .unlock-btn-wrap{ margin-top:18px; }
+  .unlock-btn-wrap button{ width:100%; padding:12px; font-size:0.9rem; }
+  .locked-note{ font-size:0.75rem; color:var(--muted); margin-top:8px; text-align:center; }
+
+  /* --- Log table --- */
+  .log-scroll{ max-height:460px; overflow-y:auto; }
+  table{ width:100%; border-collapse:collapse; font-size:0.85rem; }
+  thead th{
+    text-align:left; font-family:'JetBrains Mono', monospace; font-size:0.7rem;
+    letter-spacing:0.08em; text-transform:uppercase; color:var(--muted);
+    border-bottom:1px solid var(--border); padding:8px 10px; position:sticky; top:0; background:var(--panel);
+  }
+  tbody td{ padding:9px 10px; border-bottom:1px solid #1a3554; }
+  tbody tr:hover{ background:var(--panel-2); }
+  tbody tr.fresh{ animation: flashIn 1.1s ease; }
+  @keyframes flashIn{ 0%{ background:#1d4a3a; } 100%{ background:transparent; } }
+
+  .badge{
+    display:inline-block; padding:2px 8px; border-radius:20px; font-size:0.7rem;
+    font-family:'JetBrains Mono', monospace; font-weight:700; letter-spacing:0.03em;
+  }
+  .badge.Fob{ background:#1e3a5f; color:#7fb8ff; }
+  .badge.RFID{ background:#1e3a5f; color:#7fb8ff; }
+  .badge.Remote{ background:#3a2f1e; color:var(--warn); }
+  .result-granted{ color:var(--ok); font-weight:600; }
+  .result-denied{ color:var(--bad); font-weight:600; }
+
+  .empty-state{ color:var(--muted); font-size:0.85rem; padding:24px 10px; text-align:center; }
+
+  /* --- Admin panel --- */
+  .admin-panel{ max-width:1100px; margin:20px auto 0 auto; }
+  .admin-panel .card{ display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; }
+  .admin-panel p{ margin:0; font-size:0.85rem; color:var(--muted); max-width:60ch; }
+
+  .toast{
+    position:fixed; bottom:20px; right:20px; background:var(--panel-2); border:1px solid var(--border);
+    padding:12px 16px; border-radius:6px; font-size:0.85rem; max-width:280px;
+    box-shadow:0 4px 20px rgba(0,0,0,0.35); opacity:0; transform:translateY(8px);
+    transition:opacity 0.25s ease, transform 0.25s ease; pointer-events:none;
+  }
+  .toast.show{ opacity:1; transform:translateY(0); }
+
+  .footer-note{ max-width:1100px; margin:24px auto 0 auto; font-size:0.72rem; color:var(--muted); text-align:center; }
+  .config-warning{
+    max-width:1100px; margin:0 auto 16px auto; background:#3a1f1f; border:1px solid var(--bad);
+    color:#ffb4b4; padding:12px 16px; border-radius:6px; font-size:0.82rem; font-family:'JetBrains Mono', monospace;
+  }
+</style>
+</head>
+<body>
+
+<div id="configWarning" class="config-warning" style="display:none;">
+  ⚠ SCRIPT_URL not set. Open this file, find <code>const SCRIPT_URL</code> near the top of the &lt;script&gt; section, and paste your Apps Script /exec URL there.
+</div>
+
+<header>
+  <div class="brand">
+    <span id="statusLed" class="led"></span>
+    <h1>GATE-01 <span>// access control</span></h1>
+  </div>
+  <div class="auth-area">
+    <span id="loggedInLabel" class="mono" style="display:none; color:var(--ok); font-size:0.8rem;">ADMIN</span>
+    <input id="passwordInput" type="password" placeholder="admin password" autocomplete="off">
+    <button id="loginBtn">Log in</button>
+    <button id="logoutBtn" style="display:none;">Log out</button>
+  </div>
+</header>
+
+<main>
+  <section class="card">
+    <h2>Door status</h2>
+    <div id="connRow" class="conn-row">
+      <span id="connDot" class="led"></span>
+      <span id="connText" class="mono">Checking…</span>
+    </div>
+
+    <div id="lockVisual" class="lock-visual locked">
+      <svg class="lock-svg" viewBox="0 0 88 96" fill="none">
+        <path class="shackle" d="M20 42V30C20 17.3 30.3 7 43 7C55.7 7 66 17.3 66 30V42"
+              stroke="#7C93AD" stroke-width="7" stroke-linecap="round"/>
+        <rect x="12" y="40" width="64" height="48" rx="8" fill="#16334F" stroke="#234368" stroke-width="2"/>
+        <circle cx="44" cy="62" r="6" fill="#7C93AD"/>
+        <rect x="41" y="66" width="6" height="14" rx="3" fill="#7C93AD"/>
+      </svg>
+      <div id="lockStateText" class="lock-state-text">LOCKED</div>
+    </div>
+
+    <div class="meta-row">
+      <span>Last heartbeat</span>
+      <span id="lastHeartbeat" class="mono">—</span>
+    </div>
+
+    <div id="unlockWrap" class="unlock-btn-wrap" style="display:none;">
+      <button id="unlockBtn" class="primary">Unlock door</button>
+      <div class="locked-note">Remote unlock — usually takes a few seconds</div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Visitor log</h2>
+    <div class="log-scroll">
+      <table>
+        <thead>
+          <tr><th>Time</th><th>Name</th><th>Type</th><th>Result</th></tr>
+        </thead>
+        <tbody id="logBody">
+          <tr><td colspan="4" class="empty-state">Loading log…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<section class="admin-panel" id="adminPanel" style="display:none;">
+  <div class="card">
+    <p>Admin tools. Resetting the SD card clears the ESP's local offline log storage — only do this after confirming all entries have synced.</p>
+    <button id="resetSdBtn" class="danger">Reset SD card</button>
+  </div>
+</section>
+
+<div class="footer-note">GATE-01 dashboard · polls every 3s, switches to 1s briefly after an unlock command</div>
+<div id="toast" class="toast"></div>
+
+<script>
+  // ====== CONFIG — paste your Apps Script Web App URL below ======
+  const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxj3B_AmGzA4ehNDWeRUdmjSdNcZV4j9x_-_95CTmRmdb6kZq8sIHZBOhmmefRs1pw/exec";
+  // =================================================================
+
+  const NORMAL_POLL_MS = 3000;
+  const FAST_POLL_MS = 1000;
+  const FAST_POLL_DURATION_MS = 9000;
+
+  let isAdmin = false;
+  let fastPollUntil = 0;
+  let pollTimer = null;
+  let lastTopTimestamp = null;
+
+  const el = (id) => document.getElementById(id);
+
+  function showToast(msg){
+    const t = el('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => t.classList.remove('show'), 3000);
+  }
+
+  async function callApi(action, params = {}){
+    const url = new URL(SCRIPT_URL);
+    url.searchParams.set('action', action);
+    Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
+    const res = await fetch(url.toString());
+    if (!res.ok) throw new Error('Request failed: ' + res.status);
+    return res.json();
+  }
+
+  // ---------- Status ----------
+  async function refreshStatus(){
+    try {
+      const data = await callApi('getStatus');
+      el('connDot').classList.toggle('on', !!data.online);
+      el('statusLed').classList.toggle('on', !!data.online);
+      el('connText').textContent = data.online ? 'Online' : 'Offline';
+
+      const locked = (data.lockState || 'Locked').toLowerCase() !== 'unlocked';
+      el('lockVisual').classList.toggle('locked', locked);
+      el('lockVisual').classList.toggle('unlocked', !locked);
+      el('lockStateText').textContent = locked ? 'LOCKED' : 'UNLOCKED';
+
+      el('lastHeartbeat').textContent = data.lastHeartbeat
+        ? new Date(data.lastHeartbeat).toLocaleTimeString()
+        : '—';
+    } catch (err) {
+      el('connText').textContent = 'Unreachable';
+      el('connDot').classList.remove('on');
+      el('statusLed').classList.remove('on');
+    }
+  }
+
+  // ---------- Logs ----------
+  function renderLogs(logs){
+    const body = el('logBody');
+    if (!logs || logs.length === 0){
+      body.innerHTML = '<tr><td colspan="4" class="empty-state">No visitors logged yet.</td></tr>';
+      return;
+    }
+    const newestTs = logs[0].timestamp;
+    const isFirstLoad = lastTopTimestamp === null;
+
+    body.innerHTML = logs.map(row => {
+      const isFresh = !isFirstLoad && row.timestamp === newestTs && row.timestamp !== lastTopTimestamp;
+      const resultClass = (row.result || '').toLowerCase() === 'granted' ? 'result-granted' : 'result-denied';
+      const typeClass = ['Fob','RFID','Remote'].includes(row.type) ? row.type : 'RFID';
+      const time = row.timestamp ? new Date(row.timestamp).toLocaleString() : '—';
+      return `<tr class="${isFresh ? 'fresh' : ''}">
+        <td class="mono">${time}</td>
+        <td>${row.name || 'Unknown'}</td>
+        <td><span class="badge ${typeClass}">${row.type || '—'}</span></td>
+        <td class="${resultClass}">${row.result || '—'}</td>
+      </tr>`;
+    }).join('');
+
+    lastTopTimestamp = newestTs;
+  }
+
+  async function refreshLogs(){
+    try {
+      const data = await callApi('getLogs');
+      renderLogs(data.logs);
+    } catch (err) {
+      // leave existing table as-is on a transient failure
+    }
+  }
+
+  // ---------- Polling loop ----------
+  function scheduleNextPoll(){
+    clearTimeout(pollTimer);
+    const interval = Date.now() < fastPollUntil ? FAST_POLL_MS : NORMAL_POLL_MS;
+    pollTimer = setTimeout(async () => {
+      await Promise.all([refreshStatus(), refreshLogs()]);
+      scheduleNextPoll();
+    }, interval);
+  }
+
+  function triggerFastPoll(){
+    fastPollUntil = Date.now() + FAST_POLL_DURATION_MS;
+    clearTimeout(pollTimer);
+    scheduleNextPoll();
+  }
+
+  // ---------- Admin actions ----------
+  el('loginBtn').addEventListener('click', async () => {
+    const pw = el('passwordInput').value;
+    if (!pw) return;
+    try {
+      const data = await callApi('login', { password: pw });
+      if (data.success){
+        isAdmin = true;
+        el('passwordInput').value = '';
+        el('passwordInput').style.display = 'none';
+        el('loginBtn').style.display = 'none';
+        el('logoutBtn').style.display = 'inline-block';
+        el('loggedInLabel').style.display = 'inline-block';
+        el('unlockWrap').style.display = 'block';
+        el('adminPanel').style.display = 'block';
+        showToast('Logged in as admin');
+      } else {
+        showToast('Incorrect password');
+      }
+    } catch (err) {
+      showToast('Could not reach system to log in');
+    }
+  });
+
+  el('logoutBtn').addEventListener('click', () => {
+    isAdmin = false;
+    el('passwordInput').style.display = 'inline-block';
+    el('loginBtn').style.display = 'inline-block';
+    el('logoutBtn').style.display = 'none';
+    el('loggedInLabel').style.display = 'none';
+    el('unlockWrap').style.display = 'none';
+    el('adminPanel').style.display = 'none';
+    showToast('Logged out');
+  });
+
+  el('unlockBtn').addEventListener('click', async () => {
+    el('unlockBtn').disabled = true;
+    try {
+      await callApi('setCommand', { cmd: 'UNLOCK' });
+      showToast('Unlock command sent — door should respond shortly');
+      triggerFastPoll();
+    } catch (err) {
+      showToast('Failed to send unlock command');
+    } finally {
+      setTimeout(() => { el('unlockBtn').disabled = false; }, 2000);
+    }
+  });
+
+  el('resetSdBtn').addEventListener('click', async () => {
+    if (!confirm('Reset the SD card log storage on the ESP? This cannot be undone.')) return;
+    try {
+      await callApi('setCommand', { cmd: 'RESET_SD' });
+      showToast('SD reset command sent');
+      triggerFastPoll();
+    } catch (err) {
+      showToast('Failed to send reset command');
+    }
+  });
+
+  el('passwordInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') el('loginBtn').click();
+  });
+
+  // ---------- Init ----------
+  if (SCRIPT_URL.includes('PASTE_YOUR_APPS_SCRIPT')){
+    el('configWarning').style.display = 'block';
+  } else {
+    refreshStatus();
+    refreshLogs();
+    scheduleNextPoll();
+  }
+</script>
+
+</body>
+</html>
