@@ -261,7 +261,6 @@
   const db = getDatabase(app);
 
   let currentLogs = [];
-  let lastStatusData = null;
   const el = (id) => document.getElementById(id);
 
   function showToast(msg){
@@ -284,6 +283,7 @@
       const res = await fetch(url.toString());
       const data = await res.json();
       if (data.success) {
+        sessionStorage.setItem('gate01_loggedIn', '1');
         el('loginScreen').style.display = 'none';
         el('appContent').style.display = 'block';
         el('logoutWrap').style.display = 'flex';
@@ -304,16 +304,24 @@
   });
 
   el('logoutBtn').addEventListener('click', () => {
+    sessionStorage.removeItem('gate01_loggedIn');
     el('appContent').style.display = 'none';
     el('loginScreen').style.display = 'block';
     el('logoutWrap').style.display = 'none';
   });
 
+  // Restore session on reload (stays logged in until tab closes or Log out is clicked)
+  if (sessionStorage.getItem('gate01_loggedIn') === '1') {
+    el('loginScreen').style.display = 'none';
+    el('appContent').style.display = 'block';
+    el('logoutWrap').style.display = 'flex';
+    startListeners();
+  }
+
   // ---------- Realtime listeners (set up once, after login) ----------
   function startListeners(){
     onValue(ref(db, 'status'), (snap) => {
-      lastStatusData = snap.val() || {};
-      renderStatus(lastStatusData);
+      renderStatus(snap.val() || {});
     });
 
     onValue(ref(db, 'logs'), (snap) => {
@@ -323,39 +331,30 @@
       currentLogs = arr;
       renderLogs(arr);
     });
-
-    // The heartbeat only updates when a NEW write comes in from the
-    // ESP. If the ESP actually goes offline, no new write ever
-    // arrives, so without this timer the badge would just keep
-    // showing whatever it last said ("Online") forever. Re-checking
-    // on an interval lets it flip to Offline once 90s have passed
-    // with no fresh heartbeat.
-    setInterval(() => {
-      if (lastStatusData) updateOnlineIndicator(lastStatusData);
-    }, 5000);
   }
 
-  function updateOnlineIndicator(data){
-    const online = data.lastHeartbeat
-      ? (Date.now() - new Date(data.lastHeartbeat).getTime()) < 90 * 1000
+  function renderStatus(data){
+    // Uses Firebase's own server clock (data.serverTime, written via {".sv":"timestamp"})
+    // instead of parsing the RTC's timestamp string - avoids browser/RTC timezone mismatches.
+    const online = data.serverTime
+      ? (Date.now() - data.serverTime) < 90 * 1000
       : false;
 
     el('connDot').classList.toggle('on', online);
     el('statusLed').classList.toggle('on', online);
     el('connText').textContent = online ? 'Online' : 'Offline';
-  }
-
-  function renderStatus(data){
-    updateOnlineIndicator(data);
 
     const locked = (data.lockState || 'Idle').toLowerCase() !== 'unlocked';
     el('lockVisual').classList.toggle('locked', locked);
     el('lockVisual').classList.toggle('unlocked', !locked);
     el('lockStateText').textContent = (data.lockState || 'IDLE').toUpperCase();
 
-    el('lastHeartbeat').textContent = data.lastHeartbeat
-      ? new Date(data.lastHeartbeat).toLocaleTimeString()
+    el('lastHeartbeat').textContent = data.lastHeartbeat && data.lastHeartbeat !== '-'
+      ? data.lastHeartbeat
       : '—';
+
+    el('unlockBtn').disabled = !online;
+    el('unlockBtn').title = online ? '' : 'Door is offline — unlock unavailable';
   }
 
   let lastTopKey = null;
@@ -372,12 +371,7 @@
       const isFresh = !isFirstLoad && row.key === newestKey && row.key !== lastTopKey;
       const resultClass = (row.result || '').toLowerCase() === 'granted' ? 'result-granted' : 'result-denied';
       const typeClass = ['Fob','RFID','Remote'].includes(row.type) ? row.type : 'RFID';
-      // Timestamps now arrive with an explicit +01:00 offset, so this
-      // formats correctly for any viewer instead of showing the raw
-      // ISO string.
-      const time = row.timestamp && row.timestamp !== '-'
-        ? new Date(row.timestamp).toLocaleString()
-        : '—';
+      const time = row.timestamp && row.timestamp !== '-' ? row.timestamp : '—';
       return `<tr class="${isFresh ? 'fresh' : ''}">
         <td class="mono">${time}</td>
         <td>${row.name || 'Unknown'}</td>
