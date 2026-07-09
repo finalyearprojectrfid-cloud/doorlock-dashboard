@@ -50,14 +50,6 @@
   .led.on{ background:var(--ok); box-shadow:0 0 10px var(--ok); animation:pulse 2s ease-in-out infinite; }
   @keyframes pulse{ 0%,100%{opacity:1;} 50%{opacity:0.45;} }
 
-  .auth-area{ display:flex; align-items:center; gap:8px; }
-  input[type="password"]{
-    background:var(--panel-2); border:1px solid var(--border); color:var(--text);
-    padding:8px 10px; border-radius:4px; font-family:'JetBrains Mono', monospace; font-size:0.85rem;
-    width:130px;
-  }
-  input[type="password"]:focus{ outline:2px solid var(--ok); outline-offset:1px; }
-
   button{
     font-family:'JetBrains Mono', monospace; font-size:0.8rem; letter-spacing:0.03em;
     padding:8px 14px; border-radius:4px; border:1px solid var(--border);
@@ -73,19 +65,38 @@
   button.danger{ background:var(--bad); color:#3a0808; border-color:var(--bad); font-weight:700; }
   button.danger:hover{ background:#e64f4f; }
 
+  /* ---------- Login gate ---------- */
+  #loginScreen{
+    max-width:380px; margin:80px auto; background:var(--panel);
+    border:1px solid var(--border); border-radius:10px; padding:32px 28px;
+    text-align:center;
+  }
+  #loginScreen h2{
+    font-family:'JetBrains Mono', monospace; font-size:0.95rem; letter-spacing:0.08em;
+    text-transform:uppercase; color:var(--muted); margin:0 0 20px 0; font-weight:500;
+  }
+  #loginScreen input[type="password"]{
+    width:100%; background:var(--panel-2); border:1px solid var(--border); color:var(--text);
+    padding:11px 12px; border-radius:5px; font-family:'JetBrains Mono', monospace; font-size:0.9rem;
+    margin-bottom:12px;
+  }
+  #loginScreen input:focus{ outline:2px solid var(--ok); outline-offset:1px; }
+  #loginScreen button{ width:100%; padding:11px; font-size:0.85rem; }
+  #loginError{ color:var(--bad); font-size:0.78rem; margin-top:10px; min-height:1em; }
+
+  /* ---------- Main app ---------- */
+  #appContent{ display:none; }
+  .top-actions{ display:flex; align-items:center; gap:10px; }
+
   main{ max-width:1100px; margin:0 auto; display:grid; grid-template-columns: 320px 1fr; gap:20px; }
   @media (max-width:800px){ main{ grid-template-columns:1fr; } }
 
-  .card{
-    background:var(--panel); border:1px solid var(--border); border-radius:8px;
-    padding:18px;
-  }
+  .card{ background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:18px; }
   .card h2{
     font-family:'JetBrains Mono', monospace; font-size:0.75rem; letter-spacing:0.1em;
     text-transform:uppercase; color:var(--muted); margin:0 0 14px 0; font-weight:500;
   }
 
-  /* --- Lock visual: signature element --- */
   .lock-visual{ display:flex; flex-direction:column; align-items:center; padding:10px 0 18px 0; }
   .lock-svg{ width:88px; height:96px; }
   .shackle{ transform-origin: 44px 34px; transition: transform 0.4s cubic-bezier(.4,1.4,.6,1); }
@@ -105,7 +116,6 @@
   .unlock-btn-wrap button{ width:100%; padding:12px; font-size:0.9rem; }
   .locked-note{ font-size:0.75rem; color:var(--muted); margin-top:8px; text-align:center; }
 
-  /* --- Log table --- */
   .log-scroll{ max-height:460px; overflow-y:auto; }
   table{ width:100%; border-collapse:collapse; font-size:0.85rem; }
   thead th{
@@ -130,114 +140,127 @@
 
   .empty-state{ color:var(--muted); font-size:0.85rem; padding:24px 10px; text-align:center; }
 
-  /* --- Admin panel --- */
   .admin-panel{ max-width:1100px; margin:20px auto 0 auto; }
-  .admin-panel .card{ display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; }
-  .admin-panel p{ margin:0; font-size:0.85rem; color:var(--muted); max-width:60ch; }
+  .admin-panel .card{ display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:14px; }
+  .admin-panel p{ margin:0; font-size:0.85rem; color:var(--muted); max-width:44ch; }
+  .admin-actions{ display:flex; gap:8px; flex-wrap:wrap; }
 
   .toast{
     position:fixed; bottom:20px; right:20px; background:var(--panel-2); border:1px solid var(--border);
     padding:12px 16px; border-radius:6px; font-size:0.85rem; max-width:280px;
     box-shadow:0 4px 20px rgba(0,0,0,0.35); opacity:0; transform:translateY(8px);
-    transition:opacity 0.25s ease, transform 0.25s ease; pointer-events:none;
+    transition:opacity 0.25s ease, transform 0.25s ease; pointer-events:none; z-index:50;
   }
   .toast.show{ opacity:1; transform:translateY(0); }
 
   .footer-note{ max-width:1100px; margin:24px auto 0 auto; font-size:0.72rem; color:var(--muted); text-align:center; }
-  .config-warning{
-    max-width:1100px; margin:0 auto 16px auto; background:#3a1f1f; border:1px solid var(--bad);
-    color:#ffb4b4; padding:12px 16px; border-radius:6px; font-size:0.82rem; font-family:'JetBrains Mono', monospace;
-  }
 </style>
 </head>
 <body>
-
-<div id="configWarning" class="config-warning" style="display:none;">
-  ⚠ SCRIPT_URL not set. Open this file, find <code>const SCRIPT_URL</code> near the top of the &lt;script&gt; section, and paste your Apps Script /exec URL there.
-</div>
 
 <header>
   <div class="brand">
     <span id="statusLed" class="led"></span>
     <h1>GATE-01 <span>// access control</span></h1>
   </div>
-  <div class="auth-area">
-    <span id="loggedInLabel" class="mono" style="display:none; color:var(--ok); font-size:0.8rem;">ADMIN</span>
-    <input id="passwordInput" type="password" placeholder="admin password" autocomplete="off">
-    <button id="loginBtn">Log in</button>
-    <button id="logoutBtn" style="display:none;">Log out</button>
+  <div id="logoutWrap" class="top-actions" style="display:none;">
+    <button id="logoutBtn">Log out</button>
   </div>
 </header>
 
-<main>
-  <section class="card">
-    <h2>Door status</h2>
-    <div id="connRow" class="conn-row">
-      <span id="connDot" class="led"></span>
-      <span id="connText" class="mono">Checking…</span>
-    </div>
+<div id="loginScreen">
+  <h2>Admin login</h2>
+  <input id="passwordInput" type="password" placeholder="Password" autocomplete="off">
+  <button id="loginBtn" class="primary">Log in</button>
+  <div id="loginError"></div>
+</div>
 
-    <div id="lockVisual" class="lock-visual locked">
-      <svg class="lock-svg" viewBox="0 0 88 96" fill="none">
-        <path class="shackle" d="M20 42V30C20 17.3 30.3 7 43 7C55.7 7 66 17.3 66 30V42"
-              stroke="#7C93AD" stroke-width="7" stroke-linecap="round"/>
-        <rect x="12" y="40" width="64" height="48" rx="8" fill="#16334F" stroke="#234368" stroke-width="2"/>
-        <circle cx="44" cy="62" r="6" fill="#7C93AD"/>
-        <rect x="41" y="66" width="6" height="14" rx="3" fill="#7C93AD"/>
-      </svg>
-      <div id="lockStateText" class="lock-state-text">LOCKED</div>
-    </div>
+<div id="appContent">
+  <main>
+    <section class="card">
+      <h2>Door status</h2>
+      <div id="connRow" class="conn-row">
+        <span id="connDot" class="led"></span>
+        <span id="connText" class="mono">Checking…</span>
+      </div>
 
-    <div class="meta-row">
-      <span>Last heartbeat</span>
-      <span id="lastHeartbeat" class="mono">—</span>
-    </div>
+      <div id="lockVisual" class="lock-visual locked">
+        <svg class="lock-svg" viewBox="0 0 88 96" fill="none">
+          <path class="shackle" d="M20 42V30C20 17.3 30.3 7 43 7C55.7 7 66 17.3 66 30V42"
+                stroke="#7C93AD" stroke-width="7" stroke-linecap="round"/>
+          <rect x="12" y="40" width="64" height="48" rx="8" fill="#16334F" stroke="#234368" stroke-width="2"/>
+          <circle cx="44" cy="62" r="6" fill="#7C93AD"/>
+          <rect x="41" y="66" width="6" height="14" rx="3" fill="#7C93AD"/>
+        </svg>
+        <div id="lockStateText" class="lock-state-text">IDLE</div>
+      </div>
 
-    <div id="unlockWrap" class="unlock-btn-wrap" style="display:none;">
-      <button id="unlockBtn" class="primary">Unlock door</button>
-      <div class="locked-note">Remote unlock — usually takes a few seconds</div>
+      <div class="meta-row">
+        <span>Last heartbeat</span>
+        <span id="lastHeartbeat" class="mono">—</span>
+      </div>
+
+      <div class="unlock-btn-wrap">
+        <button id="unlockBtn" class="primary">Unlock door</button>
+        <div class="locked-note">Remote unlock — updates live, no page refresh needed</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Visitor log</h2>
+      <div class="log-scroll">
+        <table>
+          <thead>
+            <tr><th>Time</th><th>Name</th><th>Type</th><th>Result</th></tr>
+          </thead>
+          <tbody id="logBody">
+            <tr><td colspan="4" class="empty-state">Loading log…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <section class="admin-panel">
+    <div class="card">
+      <p>Clear Logs wipes the full visitor history (Firebase + the ESP's local backup). Download saves what's currently loaded here.</p>
+      <div class="admin-actions">
+        <button id="downloadJsonBtn">Download JSON</button>
+        <button id="downloadCsvBtn">Download CSV</button>
+        <button id="clearLogsBtn" class="danger">Clear logs</button>
+      </div>
     </div>
   </section>
+</div>
 
-  <section class="card">
-    <h2>Visitor log</h2>
-    <div class="log-scroll">
-      <table>
-        <thead>
-          <tr><th>Time</th><th>Name</th><th>Type</th><th>Result</th></tr>
-        </thead>
-        <tbody id="logBody">
-          <tr><td colspan="4" class="empty-state">Loading log…</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
-</main>
-
-<section class="admin-panel" id="adminPanel" style="display:none;">
-  <div class="card">
-    <p>Admin tools. Resetting the SD card clears the ESP's local offline log storage — only do this after confirming all entries have synced.</p>
-    <button id="resetSdBtn" class="danger">Reset SD card</button>
-  </div>
-</section>
-
-<div class="footer-note">GATE-01 dashboard · polls every 3s, switches to 1s briefly after an unlock command</div>
+<div class="footer-note">GATE-01 dashboard · live updates via Firebase, no polling</div>
 <div id="toast" class="toast"></div>
 
-<script>
-  // ====== CONFIG — paste your Apps Script Web App URL below ======
-  const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxj3B_AmGzA4ehNDWeRUdmjSdNcZV4j9x_-_95CTmRmdb6kZq8sIHZBOhmmefRs1pw/exec";
-  // =================================================================
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js";
+  import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-database.js";
 
-  const NORMAL_POLL_MS = 3000;
-  const FAST_POLL_MS = 1000;
-  const FAST_POLL_DURATION_MS = 9000;
+  // ====== CONFIG ======
+  const firebaseConfig = {
+    apiKey: "AIzaSyDmUcf-mVIILQwaC1CEi5-v_7TT5Yrlj38",
+    authDomain: "finalyearproject-6a4c1.firebaseapp.com",
+    databaseURL: "https://finalyearproject-6a4c1-default-rtdb.firebaseio.com",
+    projectId: "finalyearproject-6a4c1",
+    storageBucket: "finalyearproject-6a4c1.firebasestorage.app",
+    messagingSenderId: "521079340197",
+    appId: "1:521079340197:web:091715b4361c8607b7e14c"
+  };
 
-  let isAdmin = false;
-  let fastPollUntil = 0;
-  let pollTimer = null;
-  let lastTopTimestamp = null;
+  // Apps Script is kept ONLY to verify the admin password server-side.
+  // Firebase test-mode rules make every path publicly readable, so the
+  // password must never be stored inside Firebase itself.
+  const LOGIN_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxj3B_AmGzA4ehNDWeRUdmjSdNcZV4j9x_-_95CTmRmdb6kZq8sIHZBOhmmefRs1pw/exec";
+  // =====================
 
+  const app = initializeApp(firebaseConfig);
+  const db = getDatabase(app);
+
+  let currentLogs = [];
   const el = (id) => document.getElementById(id);
 
   function showToast(msg){
@@ -248,53 +271,92 @@
     showToast._t = setTimeout(() => t.classList.remove('show'), 3000);
   }
 
-  async function callApi(action, params = {}){
-    const url = new URL(SCRIPT_URL);
-    url.searchParams.set('action', action);
-    Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
-    const res = await fetch(url.toString());
-    if (!res.ok) throw new Error('Request failed: ' + res.status);
-    return res.json();
-  }
-
-  // ---------- Status ----------
-  async function refreshStatus(){
+  // ---------- Login ----------
+  el('loginBtn').addEventListener('click', async () => {
+    const pw = el('passwordInput').value;
+    if (!pw) return;
+    el('loginBtn').disabled = true;
     try {
-      const data = await callApi('getStatus');
-      el('connDot').classList.toggle('on', !!data.online);
-      el('statusLed').classList.toggle('on', !!data.online);
-      el('connText').textContent = data.online ? 'Online' : 'Offline';
-
-      const locked = (data.lockState || 'Locked').toLowerCase() !== 'unlocked';
-      el('lockVisual').classList.toggle('locked', locked);
-      el('lockVisual').classList.toggle('unlocked', !locked);
-      el('lockStateText').textContent = locked ? 'LOCKED' : 'UNLOCKED';
-
-      el('lastHeartbeat').textContent = data.lastHeartbeat
-        ? new Date(data.lastHeartbeat).toLocaleTimeString()
-        : '—';
+      const url = new URL(LOGIN_SCRIPT_URL);
+      url.searchParams.set('action', 'login');
+      url.searchParams.set('password', pw);
+      const res = await fetch(url.toString());
+      const data = await res.json();
+      if (data.success) {
+        el('loginScreen').style.display = 'none';
+        el('appContent').style.display = 'block';
+        el('logoutWrap').style.display = 'flex';
+        el('passwordInput').value = '';
+        startListeners();
+      } else {
+        el('loginError').textContent = 'Incorrect password';
+      }
     } catch (err) {
-      el('connText').textContent = 'Unreachable';
-      el('connDot').classList.remove('on');
-      el('statusLed').classList.remove('on');
+      el('loginError').textContent = 'Could not reach login service';
+    } finally {
+      el('loginBtn').disabled = false;
     }
+  });
+
+  el('passwordInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') el('loginBtn').click();
+  });
+
+  el('logoutBtn').addEventListener('click', () => {
+    el('appContent').style.display = 'none';
+    el('loginScreen').style.display = 'block';
+    el('logoutWrap').style.display = 'none';
+  });
+
+  // ---------- Realtime listeners (set up once, after login) ----------
+  function startListeners(){
+    onValue(ref(db, 'status'), (snap) => {
+      renderStatus(snap.val() || {});
+    });
+
+    onValue(ref(db, 'logs'), (snap) => {
+      const data = snap.val() || {};
+      const arr = Object.entries(data).map(([key, val]) => ({ key, ...val }));
+      arr.sort((a, b) => (a.key < b.key ? 1 : -1)); // push keys are chronological -> newest first
+      currentLogs = arr;
+      renderLogs(arr);
+    });
   }
 
-  // ---------- Logs ----------
+  function renderStatus(data){
+    const online = data.lastHeartbeat
+      ? (Date.now() - new Date(data.lastHeartbeat).getTime()) < 90 * 1000
+      : false;
+
+    el('connDot').classList.toggle('on', online);
+    el('statusLed').classList.toggle('on', online);
+    el('connText').textContent = online ? 'Online' : 'Offline';
+
+    const locked = (data.lockState || 'Idle').toLowerCase() !== 'unlocked';
+    el('lockVisual').classList.toggle('locked', locked);
+    el('lockVisual').classList.toggle('unlocked', !locked);
+    el('lockStateText').textContent = (data.lockState || 'IDLE').toUpperCase();
+
+    el('lastHeartbeat').textContent = data.lastHeartbeat
+      ? new Date(data.lastHeartbeat).toLocaleTimeString()
+      : '—';
+  }
+
+  let lastTopKey = null;
   function renderLogs(logs){
     const body = el('logBody');
-    if (!logs || logs.length === 0){
+    if (!logs.length) {
       body.innerHTML = '<tr><td colspan="4" class="empty-state">No visitors logged yet.</td></tr>';
       return;
     }
-    const newestTs = logs[0].timestamp;
-    const isFirstLoad = lastTopTimestamp === null;
+    const newestKey = logs[0].key;
+    const isFirstLoad = lastTopKey === null;
 
     body.innerHTML = logs.map(row => {
-      const isFresh = !isFirstLoad && row.timestamp === newestTs && row.timestamp !== lastTopTimestamp;
+      const isFresh = !isFirstLoad && row.key === newestKey && row.key !== lastTopKey;
       const resultClass = (row.result || '').toLowerCase() === 'granted' ? 'result-granted' : 'result-denied';
       const typeClass = ['Fob','RFID','Remote'].includes(row.type) ? row.type : 'RFID';
-      const time = row.timestamp ? new Date(row.timestamp).toLocaleString() : '—';
+      const time = row.timestamp && row.timestamp !== '-' ? row.timestamp : '—';
       return `<tr class="${isFresh ? 'fresh' : ''}">
         <td class="mono">${time}</td>
         <td>${row.name || 'Unknown'}</td>
@@ -303,106 +365,57 @@
       </tr>`;
     }).join('');
 
-    lastTopTimestamp = newestTs;
-  }
-
-  async function refreshLogs(){
-    try {
-      const data = await callApi('getLogs');
-      renderLogs(data.logs);
-    } catch (err) {
-      // leave existing table as-is on a transient failure
-    }
-  }
-
-  // ---------- Polling loop ----------
-  function scheduleNextPoll(){
-    clearTimeout(pollTimer);
-    const interval = Date.now() < fastPollUntil ? FAST_POLL_MS : NORMAL_POLL_MS;
-    pollTimer = setTimeout(async () => {
-      await Promise.all([refreshStatus(), refreshLogs()]);
-      scheduleNextPoll();
-    }, interval);
-  }
-
-  function triggerFastPoll(){
-    fastPollUntil = Date.now() + FAST_POLL_DURATION_MS;
-    clearTimeout(pollTimer);
-    scheduleNextPoll();
+    lastTopKey = newestKey;
   }
 
   // ---------- Admin actions ----------
-  el('loginBtn').addEventListener('click', async () => {
-    const pw = el('passwordInput').value;
-    if (!pw) return;
-    try {
-      const data = await callApi('login', { password: pw });
-      if (data.success){
-        isAdmin = true;
-        el('passwordInput').value = '';
-        el('passwordInput').style.display = 'none';
-        el('loginBtn').style.display = 'none';
-        el('logoutBtn').style.display = 'inline-block';
-        el('loggedInLabel').style.display = 'inline-block';
-        el('unlockWrap').style.display = 'block';
-        el('adminPanel').style.display = 'block';
-        showToast('Logged in as admin');
-      } else {
-        showToast('Incorrect password');
-      }
-    } catch (err) {
-      showToast('Could not reach system to log in');
-    }
-  });
-
-  el('logoutBtn').addEventListener('click', () => {
-    isAdmin = false;
-    el('passwordInput').style.display = 'inline-block';
-    el('loginBtn').style.display = 'inline-block';
-    el('logoutBtn').style.display = 'none';
-    el('loggedInLabel').style.display = 'none';
-    el('unlockWrap').style.display = 'none';
-    el('adminPanel').style.display = 'none';
-    showToast('Logged out');
-  });
-
   el('unlockBtn').addEventListener('click', async () => {
     el('unlockBtn').disabled = true;
     try {
-      await callApi('setCommand', { cmd: 'UNLOCK' });
-      showToast('Unlock command sent — door should respond shortly');
-      triggerFastPoll();
+      await set(ref(db, 'commands'), { cmd: 'UNLOCK', status: 'Pending' });
+      showToast('Unlock command sent');
     } catch (err) {
       showToast('Failed to send unlock command');
     } finally {
-      setTimeout(() => { el('unlockBtn').disabled = false; }, 2000);
+      setTimeout(() => { el('unlockBtn').disabled = false; }, 1500);
     }
   });
 
-  el('resetSdBtn').addEventListener('click', async () => {
-    if (!confirm('Reset the SD card log storage on the ESP? This cannot be undone.')) return;
+  el('clearLogsBtn').addEventListener('click', async () => {
+    if (!confirm('Clear all visitor logs? This clears Firebase and the ESP\'s local backup. This cannot be undone.')) return;
     try {
-      await callApi('setCommand', { cmd: 'RESET_SD' });
-      showToast('SD reset command sent');
-      triggerFastPoll();
+      await remove(ref(db, 'logs'));
+      await set(ref(db, 'commands'), { cmd: 'CLEAR_LOGS', status: 'Pending' });
+      showToast('Logs cleared');
     } catch (err) {
-      showToast('Failed to send reset command');
+      showToast('Failed to clear logs');
     }
   });
 
-  el('passwordInput').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') el('loginBtn').click();
+  el('downloadJsonBtn').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(currentLogs, null, 2)], { type: 'application/json' });
+    triggerDownload(blob, 'visitor-logs.json');
   });
 
-  // ---------- Init ----------
-  if (SCRIPT_URL.includes('PASTE_YOUR_APPS_SCRIPT')){
-    el('configWarning').style.display = 'block';
-  } else {
-    refreshStatus();
-    refreshLogs();
-    scheduleNextPoll();
+  el('downloadCsvBtn').addEventListener('click', () => {
+    const header = 'Timestamp,Name,Type,Result\n';
+    const rows = currentLogs.map(r => `${r.timestamp},${r.name},${r.type},${r.result}`).join('\n');
+    const blob = new Blob([header + rows], { type: 'text/csv' });
+    triggerDownload(blob, 'visitor-logs.csv');
+  });
+
+  function triggerDownload(blob, filename){
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
   }
 </script>
 
 </body>
 </html>
+
