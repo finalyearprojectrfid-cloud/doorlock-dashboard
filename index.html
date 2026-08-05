@@ -18,6 +18,7 @@
     --bad:       #FF5C5C;
     --warn:      #FFB84D;
     --border:    #234368;
+    --accent2:   #B48CFF;
   }
   *{ box-sizing:border-box; }
   html,body{ margin:0; padding:0; }
@@ -86,7 +87,7 @@
 
   /* ---------- Main app ---------- */
   #appContent{ display:none; }
-  .top-actions{ display:flex; align-items:center; gap:10px; }
+  .top-actions{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
 
   main{ max-width:1100px; margin:0 auto; display:grid; grid-template-columns: 320px 1fr; gap:20px; }
   @media (max-width:800px){ main{ grid-template-columns:1fr; } }
@@ -135,6 +136,7 @@
   .badge.Fob{ background:#1e3a5f; color:#7fb8ff; }
   .badge.RFID{ background:#1e3a5f; color:#7fb8ff; }
   .badge.Remote{ background:#3a2f1e; color:var(--warn); }
+  .badge.Button{ background:#2f1e3a; color:var(--accent2); }
   .result-granted{ color:var(--ok); font-weight:600; }
   .result-denied{ color:var(--bad); font-weight:600; }
 
@@ -144,6 +146,22 @@
   .admin-panel .card{ display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:14px; }
   .admin-panel p{ margin:0; font-size:0.85rem; color:var(--muted); max-width:44ch; }
   .admin-actions{ display:flex; gap:8px; flex-wrap:wrap; }
+
+  /* ---------- Settings page ---------- */
+  #settingsScreen{ display:none; max-width:640px; margin:0 auto; }
+  #settingsScreen .card{ padding:26px; }
+  .settings-row{ margin-bottom:18px; }
+  .settings-row label{
+    display:block; font-family:'JetBrains Mono', monospace; font-size:0.72rem;
+    letter-spacing:0.06em; text-transform:uppercase; color:var(--muted); margin-bottom:6px;
+  }
+  .settings-row input[type="text"]{
+    width:100%; background:var(--panel-2); border:1px solid var(--border); color:var(--text);
+    padding:10px 12px; border-radius:5px; font-family:'JetBrains Mono', monospace; font-size:0.9rem;
+  }
+  .settings-row input:focus{ outline:2px solid var(--ok); outline-offset:1px; }
+  .settings-actions{ display:flex; gap:10px; margin-top:24px; }
+  .settings-note{ font-size:0.78rem; color:var(--muted); margin:0 0 20px 0; }
 
   .toast{
     position:fixed; bottom:20px; right:20px; background:var(--panel-2); border:1px solid var(--border);
@@ -164,6 +182,7 @@
     <h1>GATE-01 <span>// access control</span></h1>
   </div>
   <div id="logoutWrap" class="top-actions" style="display:none;">
+    <button id="settingsNavBtn">Settings</button>
     <button id="logoutBtn">Log out</button>
   </div>
 </header>
@@ -233,12 +252,41 @@
   </section>
 </div>
 
+<div id="settingsScreen">
+  <div class="card">
+    <h2>Settings — names shown in logs</h2>
+    <p class="settings-note">These names only change what appears in new log entries going forward — they don't affect which cards are authorized, that's still controlled from the ESP32's firmware.</p>
+
+    <div class="settings-row">
+      <label for="setAdminName">Admin name (used for remote unlock entries)</label>
+      <input type="text" id="setAdminName" placeholder="Admin">
+    </div>
+    <div class="settings-row">
+      <label for="setFobName">Key Fob</label>
+      <input type="text" id="setFobName" placeholder="John Sunday">
+    </div>
+    <div class="settings-row">
+      <label for="setCard1Name">Card 1</label>
+      <input type="text" id="setCard1Name" placeholder="Adewale Adeoluwa">
+    </div>
+    <div class="settings-row">
+      <label for="setCard2Name">Card 2</label>
+      <input type="text" id="setCard2Name" placeholder="Peter Olayinka">
+    </div>
+
+    <div class="settings-actions">
+      <button id="saveSettingsBtn" class="primary">Save changes</button>
+      <button id="settingsBackBtn">Back to dashboard</button>
+    </div>
+  </div>
+</div>
+
 <div class="footer-note">GATE-01 dashboard · live updates via Firebase, no polling</div>
 <div id="toast" class="toast"></div>
 
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js";
-  import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-database.js";
+  import { getDatabase, ref, onValue, set, remove, get } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-database.js";
 
   // ====== CONFIG ======
   const firebaseConfig = {
@@ -251,10 +299,15 @@
     appId: "1:521079340197:web:091715b4361c8607b7e14c"
   };
 
-  // Apps Script is kept ONLY to verify the admin password server-side.
-  // Firebase test-mode rules make every path publicly readable, so the
-  // password must never be stored inside Firebase itself.
   const LOGIN_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxj3B_AmGzA4ehNDWeRUdmjSdNcZV4j9x_-_95CTmRmdb6kZq8sIHZBOhmmefRs1pw/exec";
+
+  // Fixed UID list, matching the ESP32 firmware's knownCards[] - used only to
+  // know which settings field maps to which card's Firebase override key.
+  const CARD_SLOTS = [
+    { uid: "D35E2211", inputId: "setFobName",   defaultName: "John Sunday" },
+    { uid: "03647215", inputId: "setCard1Name", defaultName: "Adewale Adeoluwa" },
+    { uid: "B313B015", inputId: "setCard2Name", defaultName: "Peter Olayinka" },
+  ];
   // =====================
 
   const app = initializeApp(firebaseConfig);
@@ -271,6 +324,13 @@
     showToast._t = setTimeout(() => t.classList.remove('show'), 3000);
   }
 
+  function showScreen(screen){
+    el('loginScreen').style.display = screen === 'login' ? 'block' : 'none';
+    el('appContent').style.display = screen === 'dashboard' ? 'block' : 'none';
+    el('settingsScreen').style.display = screen === 'settings' ? 'block' : 'none';
+    el('logoutWrap').style.display = screen === 'login' ? 'none' : 'flex';
+  }
+
   // ---------- Login ----------
   el('loginBtn').addEventListener('click', async () => {
     const pw = el('passwordInput').value;
@@ -284,10 +344,8 @@
       const data = await res.json();
       if (data.success) {
         sessionStorage.setItem('gate01_loggedIn', '1');
-        el('loginScreen').style.display = 'none';
-        el('appContent').style.display = 'block';
-        el('logoutWrap').style.display = 'flex';
         el('passwordInput').value = '';
+        showScreen('dashboard');
         startListeners();
       } else {
         el('loginError').textContent = 'Incorrect password';
@@ -305,20 +363,15 @@
 
   el('logoutBtn').addEventListener('click', () => {
     sessionStorage.removeItem('gate01_loggedIn');
-    el('appContent').style.display = 'none';
-    el('loginScreen').style.display = 'block';
-    el('logoutWrap').style.display = 'none';
+    showScreen('login');
   });
 
-  // Restore session on reload (stays logged in until tab closes or Log out is clicked)
   if (sessionStorage.getItem('gate01_loggedIn') === '1') {
-    el('loginScreen').style.display = 'none';
-    el('appContent').style.display = 'block';
-    el('logoutWrap').style.display = 'flex';
+    showScreen('dashboard');
     startListeners();
   }
 
-  // ---------- Realtime listeners (set up once, after login) ----------
+  // ---------- Realtime listeners (dashboard) ----------
   function startListeners(){
     onValue(ref(db, 'status'), (snap) => {
       renderStatus(snap.val() || {});
@@ -327,15 +380,13 @@
     onValue(ref(db, 'logs'), (snap) => {
       const data = snap.val() || {};
       const arr = Object.entries(data).map(([key, val]) => ({ key, ...val }));
-      arr.sort((a, b) => (a.key < b.key ? 1 : -1)); // push keys are chronological -> newest first
+      arr.sort((a, b) => (a.key < b.key ? 1 : -1));
       currentLogs = arr;
       renderLogs(arr);
     });
   }
 
   function renderStatus(data){
-    // Uses Firebase's own server clock (data.serverTime, written via {".sv":"timestamp"})
-    // instead of parsing the RTC's timestamp string - avoids browser/RTC timezone mismatches.
     const online = data.serverTime
       ? (Date.now() - data.serverTime) < 90 * 1000
       : false;
@@ -370,7 +421,7 @@
     body.innerHTML = logs.map(row => {
       const isFresh = !isFirstLoad && row.key === newestKey && row.key !== lastTopKey;
       const resultClass = (row.result || '').toLowerCase() === 'granted' ? 'result-granted' : 'result-denied';
-      const typeClass = ['Fob','RFID','Remote'].includes(row.type) ? row.type : 'RFID';
+      const typeClass = ['Fob','RFID','Remote','Button'].includes(row.type) ? row.type : 'RFID';
       const time = row.timestamp && row.timestamp !== '-' ? row.timestamp : '—';
       return `<tr class="${isFresh ? 'fresh' : ''}">
         <td class="mono">${time}</td>
@@ -383,7 +434,7 @@
     lastTopKey = newestKey;
   }
 
-  // ---------- Admin actions ----------
+  // ---------- Dashboard admin actions ----------
   el('unlockBtn').addEventListener('click', async () => {
     el('unlockBtn').disabled = true;
     try {
@@ -429,6 +480,49 @@
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
   }
+
+  // ---------- Settings page ----------
+  el('settingsNavBtn').addEventListener('click', async () => {
+    showScreen('settings');
+    try {
+      const snap = await get(ref(db, 'settings'));
+      const data = snap.exists() ? snap.val() : {};
+      el('setAdminName').value = data.adminName || '';
+      const cardNames = data.cardNames || {};
+      CARD_SLOTS.forEach(slot => {
+        el(slot.inputId).value = cardNames[slot.uid] || '';
+      });
+    } catch (err) {
+      showToast('Could not load current settings');
+    }
+  });
+
+  el('settingsBackBtn').addEventListener('click', () => {
+    showScreen('dashboard');
+  });
+
+  el('saveSettingsBtn').addEventListener('click', async () => {
+    el('saveSettingsBtn').disabled = true;
+    try {
+      const cardNames = {};
+      CARD_SLOTS.forEach(slot => {
+        const val = el(slot.inputId).value.trim();
+        if (val) cardNames[slot.uid] = val;
+      });
+
+      const payload = {
+        adminName: el('setAdminName').value.trim() || 'Admin',
+        cardNames: cardNames
+      };
+
+      await set(ref(db, 'settings'), payload);
+      showToast('Settings saved — the ESP32 will pick these up within 5 minutes');
+    } catch (err) {
+      showToast('Failed to save settings');
+    } finally {
+      el('saveSettingsBtn').disabled = false;
+    }
+  });
 </script>
 
 </body>
